@@ -4668,7 +4668,7 @@ do
 					Parent = Library.Holder.Instance,
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.new(0.5, 0, 0.5, 0),
-					Size = UDim2.fromOffset(684, 616),
+					Size = UDim2.new(0, 684, 0, 616),
 					BorderSizePixel = 0,
 					BackgroundColor3 = Library.Theme["Background"]
 				}):AddToTheme({BackgroundColor3 = 'Background'})
@@ -11123,4 +11123,371 @@ do
 					end
 				})
 
-				local Config
+				local ConfigTextBox = ConfigsSection:Textbox({
+					Name = "Config Name:",
+					Flag = "config_name",
+					Placeholder = "",
+					Callback = function(Value)
+						ConfigName = Value
+					end
+				})
+
+				local ButtonGrid = Library:Create("Frame", {
+					Name = "\0",
+					Parent = ConfigsSection.Items["Content"].Instance,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, 46),
+					BorderSizePixel = 0
+				})
+
+				Library:Create("UIGridLayout", {
+					Name = "\0",
+					Parent = ButtonGrid.Instance,
+					CellSize = UDim2.new(0.5, -2, 0, 22),
+					CellPadding = UDim2.new(0, 4, 0, 4),
+					SortOrder = Enum.SortOrder.LayoutOrder
+				})
+
+				local GridParent = {
+					Window = SettingsPage.Window,
+					Page = SettingsPage,
+					Section = ConfigsSection,
+					Items = {
+						["Content"] = ButtonGrid
+					}
+				}
+
+				GridParent.Items["Content"].Instance.Name = "\0"
+
+				local SaveButton = Library:Button({
+					Name = "Save",
+					Parent = GridParent,
+					Callback = function()
+						if ConfigName then
+							if ConfigName == "" then
+								return
+							end
+
+							writefile(ConfigsFolder .. ConfigName .. ".json", Library:GetConfig())
+							Library:GetConfigsList(ConfigsDropdown)
+
+							Library:Notification{Name = "created config succesfully", Time = 3}
+						end
+					end
+				})
+
+				local LoadButton = Library:Button({
+					Name = "Load",
+					Parent = GridParent,
+					Callback = function()
+						if ConfigSelected then
+							if isfile(ConfigsFolder .. ConfigSelected .. ".json") then
+								local ConfigContent = readfile(ConfigsFolder .. ConfigSelected .. ".json")
+								local Success, Error = Library:LoadConfig(ConfigContent)
+
+								if Success then
+									Library:Notification{Name = "loaded config succesfully", Time = 3}
+								else
+									Library:Notification{Name = "failed to load config: ".. Error, Time = 3}
+								end
+							end
+						end
+					end
+				})
+
+				local DeleteButton = Library:Button({
+					Name = "Delete",
+					Parent = GridParent,
+					Callback = function()
+						if ConfigSelected then
+							if isfile(ConfigsFolder .. ConfigSelected .. ".json") then
+								delfile(ConfigsFolder .. ConfigSelected .. ".json")
+								Library:GetConfigsList(ConfigsDropdown)
+
+								Library:Notification{Name = "deleted config succesfully", Time = 3}
+							end
+						end
+					end
+				})
+
+				local RefreshButton = Library:Button({
+					Name = "Refresh",
+					Parent = GridParent,
+					Callback = function()
+						Library:GetConfigsList(ConfigsDropdown)
+					end
+				})
+
+				Library:GetConfigsList(ConfigsDropdown)
+			end
+
+			local ScriptSection = SettingsPage:Section({Name = "Script", Side = 1}) do
+				ScriptSection:Button({
+					Name = "Unload",
+					Tooltip = "unload the script and close the menu",
+					Callback = function()
+						pcall(function() Library:Exit() end)
+					end,
+				})
+			end
+
+			local MenuSection = SettingsPage:Section({Name = "Menu", Side = 1}) do
+				MenuSection:Label({Name = "Menu Bind"}):Keybind({
+					Flag = "menu_bind",
+					Mode = "Toggle",
+					Default = Enum.KeyCode.RightShift,
+					Callback = function(Value)
+						Library.MenuKeybind = Flags["menu_bind"].Key
+					end
+				})
+
+				MenuSection:Dropdown({
+					Name = "Easing Style",
+					Items = {"Linear", "Quad", "Quart", "Back", "Bounce", "Circular", "Cubic", "Elastic", "Exponential", "Sine", "Quint"},
+					Default = "Exponential",
+					Callback = function(Value)
+						Library.Animation.Style = Value
+					end
+				})
+
+				MenuSection:Dropdown({
+					Name = "Easing Direction",
+					Items = {"In", "Out", "InOut"},
+					Default = "Out",
+					Callback = function(Value)
+						Library.Animation.Direction = Value
+					end
+				})
+
+				MenuSection:Slider({
+					Name = "Tweening Speed",
+					Min = 0,
+					Max = 1,
+					Default = 0.3,
+					Decimals = 0.01,
+					Callback = function(Value)
+						Library.Animation.Time = Value
+					end
+				})
+
+				MenuSection:Textbox({
+					Name = "Menu Name",
+					Flag = "menu_name",
+					Placeholder = "",
+					Callback = function(Value)
+						if Value ~= "" then
+							SettingsPage.Window.Items["ActualTitle"].Instance.Text = Value
+						end
+					end
+				})
+			end
+
+			local HudSection = SettingsPage:Section({Name = "HUD", Side = 2}) do
+				local WatermarkToggle = HudSection:Toggle({
+					Name = "Watermark",
+					Flag = "hud_watermark",
+					Default = true,
+					Callback = function(Value)
+						if Library.WatermarkObject then
+							Library.WatermarkObject:SetVisibility(Value)
+						end
+					end
+				})
+
+				HudSection:Dropdown({
+					Name = "Options",
+					Flag = "hud_options",
+					Items = {"Game", "Status", "Fps", "Ping"},
+					Default = {"Game", "Status", "Fps", "Ping"},
+					Multi = true,
+					Callback = function(Value)
+						Library.WatermarkOptions = Value
+					end
+				})
+
+				HudSection:Slider({
+					Name = "Refresh Rate",
+					Min = 0.05,
+					Max = 2,
+					Default = 0.1,
+					Decimals = 0.01,
+					Suffix = "s",
+					Callback = function(Value)
+						Library.WatermarkRefreshRate = Value
+					end
+				})
+
+				HudSection:Toggle({
+					Name = "Console",
+					Flag = "hud_console",
+					Default = true,
+					Callback = function(Value)
+						if Library.ConsoleObject then
+							Library.ConsoleObject:SetVisibility(Value)
+						end
+					end
+				})
+
+				HudSection:Toggle({
+					Name = "Keybind List",
+					Flag = "hud_keybindlist",
+					Default = true,
+					Callback = function(Value)
+						if Library.KeyList then
+							Library.KeyList:SetVisibility(Value)
+						end
+					end
+				})
+			end
+
+			local ThemingSection = SettingsPage:Section({Name = "Theming", Side = 2}) do
+				for Index, Value in Library.Theme do
+					ThemingSection:Label({Name = Index}):Colorpicker({
+						Name = Index,
+						Flag = Index,
+						Default = Value,
+						Callback = function(Value)
+							Library.Theme[Index] = Value
+							Library:ChangeTheme(Index, Value)
+						end
+					})
+				end
+
+				ThemingSection:Dropdown({
+					Name = "Preset",
+					Flag = "theme_preset",
+					Items = Library.PresetOrder,
+					Default = Library.CurrentTheme or "Vitality",
+					Callback = function(Value)
+						Library:SetTheme(Value)
+					end
+				})
+
+				local ThemesDropdown = ThemingSection:Dropdown({
+					Name = "Themes",
+					Flag = "themes_dropdown",
+					Items = { },
+					Multi = false,
+					Callback = function(Value)
+						ThemeSelected = Value
+					end
+				})
+
+				local ThemeTextBox = ThemingSection:Textbox({
+					Name = "Theme Name:",
+					Flag = "theme_name",
+					Placeholder = "Theme name here...",
+					Callback = function(Value)
+						ThemeName = Value
+					end
+				})
+
+				local ThemeGrid = Library:Create("Frame", {
+					Name = "\0",
+					Parent = ThemingSection.Items["Content"].Instance,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, 46),
+					BorderSizePixel = 0
+				})
+
+				Library:Create("UIGridLayout", {
+					Name = "\0",
+					Parent = ThemeGrid.Instance,
+					CellSize = UDim2.new(0.5, -2, 0, 22),
+					CellPadding = UDim2.new(0, 4, 0, 4),
+					SortOrder = Enum.SortOrder.LayoutOrder
+				})
+
+				local ThemeGridParent = {
+					Window = SettingsPage.Window,
+					Page = SettingsPage,
+					Section = ThemingSection,
+					Items = {
+						["Content"] = ThemeGrid
+					}
+				}
+
+				ThemeGridParent.Items["Content"].Instance.Name = "\0"
+
+				Library:Button({
+					Name = "Save",
+					Parent = ThemeGridParent,
+					Callback = function()
+						if ThemeName and ThemeName ~= "" then
+							local ThemeSave = { }
+
+							for ThemeIndex, ThemeValue in Library.Theme do
+								ThemeSave[ThemeIndex] = "#" .. ThemeValue:ToHex()
+							end
+
+							writefile(Library.Directory .. Library.Folders.Themes .. "/" .. ThemeName .. ".json", HttpService:JSONEncode(ThemeSave))
+							Library:GetThemesList(ThemesDropdown)
+
+							Library:Notification{Name = "saved theme succesfully", Time = 3}
+						end
+					end
+				})
+
+				Library:Button({
+					Name = "Load",
+					Parent = ThemeGridParent,
+					Callback = function()
+						if ThemeSelected then
+							if isfile(Library.Directory .. Library.Folders.Themes .. "/" .. ThemeSelected .. ".json") then
+								local Success, Error = Library:SafeCall(function()
+									local Decoded = HttpService:JSONDecode(readfile(Library.Directory .. Library.Folders.Themes .. "/" .. ThemeSelected .. ".json"))
+
+									for ThemeIndex, ThemeValue in Decoded do
+										if Library.Theme[ThemeIndex] then
+											local Color = Color3.fromHex(ThemeValue)
+											Library.Theme[ThemeIndex] = Color
+											Library:ChangeTheme(ThemeIndex, Color)
+											SetFlags[ThemeIndex](Color)
+										end
+									end
+								end)
+
+								if Success then
+									Library:Notification{Name = "loaded theme succesfully", Time = 3}
+								else
+									Library:Notification{Name = "failed to load theme: ".. Error, Time = 3}
+								end
+							end
+						end
+					end
+				})
+
+				Library:Button({
+					Name = "Delete",
+					Parent = ThemeGridParent,
+					Callback = function()
+						if ThemeSelected then
+							if isfile(Library.Directory .. Library.Folders.Themes .. "/" .. ThemeSelected .. ".json") then
+								delfile(Library.Directory .. Library.Folders.Themes .. "/" .. ThemeSelected .. ".json")
+								Library:GetThemesList(ThemesDropdown)
+
+								Library:Notification{Name = "deleted theme succesfully", Time = 3}
+							end
+						end
+					end
+				})
+
+				Library:Button({
+					Name = "Refresh",
+					Parent = ThemeGridParent,
+					Callback = function()
+						Library:GetThemesList(ThemesDropdown)
+					end
+				})
+
+				Library:GetThemesList(ThemesDropdown)
+			end
+
+			return SettingsPage
+		end
+
+	end
+end
+
+getgenv().Library = Library
+return Library
